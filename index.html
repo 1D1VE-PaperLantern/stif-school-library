@@ -1,0 +1,68 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>STiFCoin • Skarbiec</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1017;color:#eaf2f8;font:15px system-ui}main{max-width:1120px;margin:auto;padding:26px 22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:21px;border-bottom:1px solid #25313c}strong{font-size:22px;letter-spacing:-1px}i{display:inline-grid;place-items:center;transform:rotate(-9deg);border-radius:11px;width:38px;height:38px;background:#67efc3;color:#0c2431;margin-right:10px}small,label,p{color:#a7bacb}small{font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:28px 0 18px}h2{font-size:18px;margin:0 0 16px}article{min-width:0;background:#111c27;border:1px solid #243441;border-radius:18px;padding:22px}.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-bottom:16px}.hero{background:radial-gradient(ellipse at 99% 20%,#195a51,transparent 58%),#10302f;border-color:#23554e}.num{font-size:clamp(22px,3vw,34px);font-weight:650;letter-spacing:-1px;margin:9px 0;font-variant-numeric:tabular-nums}em{color:#6af0c6;font-style:normal}button,input,textarea{font:inherit;border:1px solid #334657;color:inherit;background:#0a141e;border-radius:9px;padding:11px 14px}button{cursor:pointer;font-weight:600}button:hover{border-color:#67efc3}button:disabled{opacity:.5}input,textarea{width:100%;margin:7px 0 14px}textarea{resize:vertical}form button{width:100%;background:#67efc3;color:#09221d;border:none;margin-top:8px}summary{cursor:pointer;color:#99d5ff;padding:6px 0}section{overflow:auto;max-height:235px}section div,section details{padding:10px 0;border-top:1px solid #263645;overflow-wrap:anywhere}p{line-height:1.5;font-size:14px}#msg{color:#ffd392}code{color:#9bc4de;overflow-wrap:anywhere}#clock{font-variant-numeric:tabular-nums}footer{margin:24px 0} @media(max-width:710px){.grid{grid-template-columns:1fr}article{padding:16px}main{padding:16px}}
+</style>
+<main><header><strong><i>S</i>STiFCoin</strong><small>SYMULACJA LOKALNA · <em id="status">Łączenie…</em></small><button id="download">Eksport JSON ↓</button></header>
+<h1>Panel skarbca</h1>
+<div class="grid"><article class="hero"><small>Dostępne do wypłaty · STIF</small><div class="num" id="free">—</div><small id="hold"></small></article>
+<article><div class="row"><div><small>Ostatni blok</small><div class="num" id="height">—</div></div><div><small>Kolejny za</small><div class="num"><em id="clock">—</em></div></div></div><small>4 lokalne podpisy · blok co 60 s</small></article></div>
+<div class="grid"><article><h2>Rozdziel STIF</h2><form id="pay">
+<label>Odbiorca<input name="recipient" placeholder="np. Ola_01" maxlength="32"></label>
+<label>Kwota w STIF<input name="amount" inputmode="decimal" placeholder="0,00000"></label>
+<details><summary>Dodaj kolejnych odbiorców</summary><p>Jeden przelew w wierszu. Oddziel nazwę od kwoty spacją.</p><textarea name="batch" rows="3" placeholder="Tomek 25,50&#10;Ania 12"></textarea></details>
+<button>Dodaj do kolejki →</button><div role="status" id="msg"></div></form><p>Identyfikatory są lokalne. Pierwsza wypłata tworzy konto. Sprawdź wielkość liter.</p></article>
+<article><h2>Kolejka przelewów</h2><section id="pending"></section><br><h2>Salda odbiorców</h2><section id="accounts"></section></article></div>
+<article><h2>Historia bloków <small> · ostatnie 20</small></h2><section id="blocks"></section></article>
+<footer><small>STiFCoin 0.1 · Podaż początkowa 100 000 STIF · 5 miejsc po przecinku · Bez wartości pieniężnej</small></footer></main>
+<script>
+const el=id=>document.getElementById(id)
+const secret=location.hash.slice(1)||sessionStorage.session||''
+sessionStorage.session=secret
+history.replaceState(null,'','/')
+const money=n=>(n/1e5).toLocaleString('pl-PL',{minimumFractionDigits:5,maximumFractionDigits:5})
+let next=0
+async function api(path,body){
+ const r=await fetch('/'+path,{method:body?'POST':'GET',headers:{'X-Session':secret},body:JSON.stringify(body)})
+ if(r.status===403)throw Error('Otwórz aktualny link z terminala.')
+ const data=await r.json()
+ if(!r.ok)throw Error(data.error)
+ return data
+}
+function list(id,rows,empty){
+ el(id).innerHTML=rows.map(([to,n])=>'<div class="row"><span>'+to+'</span><em>'+money(n)+'</em></div>').join('')||'<p>'+empty+'</p>'
+}
+function countdown(){el('clock').textContent=Math.max(0,Math.ceil((next-Date.now())/1000))+' s'}
+async function refresh(){
+ try{
+ const s=await api('state')
+ next=s.next;countdown()
+ el('status').textContent='Połączono'
+ el('free').textContent=money(s.available)
+ el('hold').textContent='Zarezerwowane: '+money(s.free-s.available)+' STIF'
+ el('height').textContent='#'+s.height
+ list('pending',s.pending.map(t=>[t.to,t.amount]),'Brak oczekujących przelewów.')
+ list('accounts',s.accounts,'Salda pojawią się po zatwierdzeniu bloku.')
+ const open=new Set([...document.querySelectorAll('section details[open]')].map(d=>d.id))
+ el('blocks').innerHTML=s.blocks.map(b=>'<details id="b'+b.height+'" '+(open.has('b'+b.height)?'open':'')+'><summary>#'+b.height+' · '+new Date(b.time).toLocaleString('pl-PL')+' · przelewy: '+b.transfers.length+' · podpisy: '+b.votes.length+'</summary><code>'+b.digest+'</code>'+b.transfers.map(t=>'<p>'+t.to+' · '+money(t.amount)+' STIF</p>').join('')+'</details>').join('')||'<p>Trwa oczekiwanie na pierwszy blok.</p>'
+ el('pay').querySelector('button').disabled=false
+ }catch(e){el('status').textContent=e.message;el('pay').querySelector('button').disabled=true}
+}
+el('pay').onsubmit=async e=>{
+ e.preventDefault()
+ const f=e.target, a=f.elements
+ try{
+ const rows=a.batch.value.split(/\n/).map(x=>x.trim()).filter(Boolean).map(x=>{
+ const parts=x.split(/\s+/);if(parts.length!==2)throw Error('Sprawdź format listy.')
+ return {to:parts[0],value:parts[1]}})
+ if(a.recipient.value||a.amount.value) rows.unshift({to:a.recipient.value.trim(),value:a.amount.value.trim()})
+ if(!rows.length)throw Error('Wpisz odbiorcę i kwotę.')
+ f.querySelector('button').disabled=true
+ await api('pay',rows);f.reset();el('msg').textContent='Dodano do kolejki: '+rows.length
+ }catch(e){el('msg').textContent=e.message}
+ await refresh()
+}
+el('download').onclick=async()=>{
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(await api('export'),null,2)],{type:'application/json'}));a.download='STiFCoin-historia.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){el('msg').textContent=e.message}
+}
+refresh();setInterval(refresh,2000);setInterval(countdown,250)
+</script></html>
