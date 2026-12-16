@@ -1,68 +1,228 @@
-<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>STiFCoin • Skarbiec</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0a1017;color:#eaf2f8;font:15px system-ui}main{max-width:1120px;margin:auto;padding:26px 22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:21px;border-bottom:1px solid #25313c}strong{font-size:22px;letter-spacing:-1px}i{display:inline-grid;place-items:center;transform:rotate(-9deg);border-radius:11px;width:38px;height:38px;background:#67efc3;color:#0c2431;margin-right:10px}small,label,p{color:#a7bacb}small{font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:28px 0 18px}h2{font-size:18px;margin:0 0 16px}article{min-width:0;background:#111c27;border:1px solid #243441;border-radius:18px;padding:22px}.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-bottom:16px}.hero{background:radial-gradient(ellipse at 99% 20%,#195a51,transparent 58%),#10302f;border-color:#23554e}.num{font-size:clamp(22px,3vw,34px);font-weight:650;letter-spacing:-1px;margin:9px 0;font-variant-numeric:tabular-nums}em{color:#6af0c6;font-style:normal}button,input,textarea{font:inherit;border:1px solid #334657;color:inherit;background:#0a141e;border-radius:9px;padding:11px 14px}button{cursor:pointer;font-weight:600}button:hover{border-color:#67efc3}button:disabled{opacity:.5}input,textarea{width:100%;margin:7px 0 14px}textarea{resize:vertical}form button{width:100%;background:#67efc3;color:#09221d;border:none;margin-top:8px}summary{cursor:pointer;color:#99d5ff;padding:6px 0}section{overflow:auto;max-height:235px}section div,section details{padding:10px 0;border-top:1px solid #263645;overflow-wrap:anywhere}p{line-height:1.5;font-size:14px}#msg{color:#ffd392}code{color:#9bc4de;overflow-wrap:anywhere}#clock{font-variant-numeric:tabular-nums}footer{margin:24px 0} @media(max-width:710px){.grid{grid-template-columns:1fr}article{padding:16px}main{padding:16px}}
-</style>
-<main><header><strong><i>S</i>STiFCoin</strong><small>SYMULACJA LOKALNA · <em id="status">Łączenie…</em></small><button id="download">Eksport JSON ↓</button></header>
-<h1>Panel skarbca</h1>
-<div class="grid"><article class="hero"><small>Dostępne do wypłaty · STIF</small><div class="num" id="free">—</div><small id="hold"></small></article>
-<article><div class="row"><div><small>Ostatni blok</small><div class="num" id="height">—</div></div><div><small>Kolejny za</small><div class="num"><em id="clock">—</em></div></div></div><small>4 lokalne podpisy · blok co 60 s</small></article></div>
-<div class="grid"><article><h2>Rozdziel STIF</h2><form id="pay">
-<label>Odbiorca<input name="recipient" placeholder="np. Ola_01" maxlength="32"></label>
-<label>Kwota w STIF<input name="amount" inputmode="decimal" placeholder="0,00000"></label>
-<details><summary>Dodaj kolejnych odbiorców</summary><p>Jeden przelew w wierszu. Oddziel nazwę od kwoty spacją.</p><textarea name="batch" rows="3" placeholder="Tomek 25,50&#10;Ania 12"></textarea></details>
-<button>Dodaj do kolejki →</button><div role="status" id="msg"></div></form><p>Identyfikatory są lokalne. Pierwsza wypłata tworzy konto. Sprawdź wielkość liter.</p></article>
-<article><h2>Kolejka przelewów</h2><section id="pending"></section><br><h2>Salda odbiorców</h2><section id="accounts"></section></article></div>
-<article><h2>Historia bloków <small> · ostatnie 20</small></h2><section id="blocks"></section></article>
-<footer><small>STiFCoin 0.1 · Podaż początkowa 100 000 STIF · 5 miejsc po przecinku · Bez wartości pieniężnej</small></footer></main>
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biblioteka STiF • STiFCoin</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0a1017;--panel:#111c27;--line:#263645;--text:#eaf2f8;--muted:#a7bacb;--green:#67efc3;--blue:#99d5ff;--warning:#ffd392}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+    main{max-width:1180px;margin:auto;padding:24px 20px}header,.row,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    header{padding-bottom:18px;border-bottom:1px solid var(--line)}.brand{font-size:22px;font-weight:700;letter-spacing:-1px}
+    .mark{display:inline-grid;place-items:center;width:38px;height:38px;margin-right:9px;border-radius:11px;background:var(--green);color:#09221d;transform:rotate(-8deg)}
+    h1{font-size:30px;letter-spacing:-1px;margin:26px 0 6px}h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:16px 0 8px}
+    small,label,.muted{color:var(--muted)}small{font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+    article{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+    .hero{background:radial-gradient(ellipse at 98% 20%,#195a51,transparent 58%),#10302f;border-color:#23554e}
+    .hero p{max-width:840px;color:#c0d8d1;line-height:1.55}.badge{display:inline-block;border:1px solid #3c655b;color:var(--green);border-radius:999px;padding:5px 10px;font-size:12px}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.stat{background:#0b1c20;border-radius:10px;padding:12px}.stat strong{font-size:22px;display:block;margin-top:4px}
+    input,select,button{font:inherit;border:1px solid #334657;color:inherit;background:#0a141e;border-radius:9px;padding:10px 12px}
+    input,select{width:100%;margin:6px 0 12px}button{cursor:pointer;font-weight:650}button:hover{border-color:var(--green)}button:disabled{opacity:.55;cursor:wait}
+    form>button{width:100%;background:var(--green);color:#09221d;border:none;margin-top:3px}.inline-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .hint,.message{font-size:13px;line-height:1.5}.hint{color:var(--muted)}.message{min-height:20px;color:var(--warning);margin:8px 0 0}
+    .list{max-height:300px;overflow:auto}.item{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.item:first-child{border-top:0}
+    .item-title{font-weight:650}.sub{color:var(--muted);font-size:13px;margin-top:3px}.state{font-size:12px;color:var(--green);white-space:nowrap}.state.busy{color:var(--warning)}
+    .scan{border:1px dashed #3c596a;background:#0b151e;border-radius:12px;padding:14px;margin-bottom:12px}.scan p{margin:5px 0 0}
+    .table-heading{margin-top:20px}.footer{margin:22px 0;color:var(--muted);font-size:12px;line-height:1.55}
+    #status{color:var(--green)}@media(max-width:720px){main{padding:15px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.inline-form{grid-template-columns:1fr}article{padding:16px}h1{font-size:26px}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="mark">S</span>Biblioteka STiF</div>
+    <div class="toolbar"><small>STiFcoin · <span id="status">Łączenie…</span></small><button id="download" type="button">Eksport historii ↓</button></div>
+  </header>
+  <h1>Wypożyczalnia szkolna</h1>
+  <article class="hero">
+    <span class="badge">LOKALNY ŁAŃCUCH BLOKÓW</span>
+    <p>Skanuj kody czytnikiem (działa jak klawiatura) albo wpisz je ręcznie. Zarejestruj kod jako ucznia lub książkę, a następnie skanuj oba przy wypożyczeniu i zwrocie. Operacje są podpisywane i dopisywane do lokalnego łańcucha STiFCoin.</p>
+    <div class="stats">
+      <div class="stat"><small>Książki w katalogu</small><strong id="bookCount">—</strong></div>
+      <div class="stat"><small>Wypożyczone</small><strong id="loanCount">—</strong></div>
+      <div class="stat"><small>Wysokość łańcucha</small><strong id="height">—</strong></div>
+    </div>
+    <p class="hint">Zdarzenia oczekują na kolejny blok (do 60 s). Dane są lokalne dla tej instalacji, a nie w publicznej, rozproszonej sieci blockchain.</p>
+  </article>
+
+  <div class="grid">
+    <article>
+      <h2>Przypisz kod kreskowy</h2>
+      <form id="register">
+        <label for="role">Ten kod oznacza</label>
+        <select id="role" name="role"><option value="book">Książkę</option><option value="student">Ucznia</option></select>
+        <label for="registerBarcode">Kod kreskowy</label>
+        <input id="registerBarcode" name="barcode" autocomplete="off" required maxlength="64" placeholder="Zeskanuj kod i naciśnij Enter">
+        <label id="nameLabel" for="registerName">Nazwa książki</label>
+        <input id="registerName" name="name" maxlength="160" placeholder="np. Mały Książę" required>
+        <button type="submit">Zapisz przypisanie do łańcucha</button>
+        <div class="message" id="registerMsg" role="status"></div>
+      </form>
+      <p class="hint">Ponowne przypisanie kodu książki aktualizuje jej tytuł. Kod nie może jednocześnie oznaczać ucznia i książki.</p>
+    </article>
+    <article>
+      <h2>Sprawdź wypożyczenia ucznia</h2>
+      <form id="lookup">
+        <label for="lookupBarcode">Kod kreskowy ucznia</label>
+        <input id="lookupBarcode" name="barcode" autocomplete="off" required maxlength="64" placeholder="Zeskanuj ucznia i naciśnij Enter">
+        <button type="submit">Pokaż wypożyczone książki</button>
+      </form>
+      <div class="message" id="lookupMsg" role="status"></div>
+      <div id="studentLoans" class="list" aria-live="polite"></div>
+    </article>
+  </div>
+
+  <div class="grid">
+    <article>
+      <h2>Wypożycz książkę</h2>
+      <form id="borrow">
+        <label for="borrowStudent">Uczeń — zeskanuj pierwszy</label>
+        <input id="borrowStudent" name="studentBarcode" autocomplete="off" required maxlength="64" placeholder="Kod ucznia">
+        <label for="borrowBook">Książka — zeskanuj drugi</label>
+        <input id="borrowBook" name="bookBarcode" autocomplete="off" required maxlength="64" placeholder="Kod książki">
+        <button type="submit">Zapisz wypożyczenie</button>
+        <div class="message" id="borrowMsg" role="status"></div>
+      </form>
+    </article>
+    <article>
+      <h2>Przyjmij zwrot</h2>
+      <form id="return">
+        <label for="returnStudent">Uczeń, który wypożyczył</label>
+        <input id="returnStudent" name="studentBarcode" autocomplete="off" required maxlength="64" placeholder="Kod ucznia">
+        <label for="returnBook">Zwracana książka</label>
+        <input id="returnBook" name="bookBarcode" autocomplete="off" required maxlength="64" placeholder="Kod książki">
+        <button type="submit">Zapisz zwrot</button>
+        <div class="message" id="returnMsg" role="status"></div>
+      </form>
+    </article>
+  </div>
+
+  <div class="grid">
+    <article>
+      <h2>Katalog książek</h2>
+      <div class="list" id="books"><p class="muted">Ładowanie katalogu…</p></div>
+    </article>
+    <article>
+      <h2>Aktualne wypożyczenia</h2>
+      <div class="list" id="loans"><p class="muted">Ładowanie wypożyczeń…</p></div>
+    </article>
+  </div>
+  <article>
+    <h2>Ostatnie bloki <small> · ostatnie 20</small></h2>
+    <div class="list" id="blocks"><p class="muted">Ładowanie łańcucha…</p></div>
+  </article>
+  <footer class="footer">STiFCoin 0.1 · Wypożyczenia są lokalnymi zdarzeniami demonstracyjnymi w podpisywanych blokach. Eksport nie zawiera kluczy prywatnych. Nie udostępniaj prywatnego linku z terminala.</footer>
+</main>
 <script>
 const el=id=>document.getElementById(id)
 const secret=location.hash.slice(1)||sessionStorage.session||''
 sessionStorage.session=secret
 history.replaceState(null,'','/')
-const money=n=>(n/1e5).toLocaleString('pl-PL',{minimumFractionDigits:5,maximumFractionDigits:5})
-let next=0
+const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))
+let next=0,lastState=null
 async function api(path,body){
- const r=await fetch('/'+path,{method:body?'POST':'GET',headers:{'X-Session':secret},body:JSON.stringify(body)})
- if(r.status===403)throw Error('Otwórz aktualny link z terminala.')
- const data=await r.json()
- if(!r.ok)throw Error(data.error)
+ const options={method:body===undefined?'GET':'POST',headers:{'X-Session':secret}}
+ if(body!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(body)}
+ const response=await fetch('/'+path,options)
+ if(response.status===403)throw Error('Otwórz aktualny prywatny link z terminala.')
+ const data=await response.json()
+ if(!response.ok)throw Error(data.error||'Nie udało się wykonać operacji.')
  return data
 }
-function list(id,rows,empty){
- el(id).innerHTML=rows.map(([to,n])=>'<div class="row"><span>'+to+'</span><em>'+money(n)+'</em></div>').join('')||'<p>'+empty+'</p>'
+function setEmpty(id,text){el(id).innerHTML='<p class="muted">'+escapeHtml(text)+'</p>'}
+function studentName(students,barcode){return students.get(barcode)||'Uczeń '+barcode}
+function renderLibrary(library){
+ const books=new Map(library.books),students=new Map(library.students),loans=new Map(library.loans)
+ el('bookCount').textContent=books.size
+ el('loanCount').textContent=loans.size
+ if(!books.size)setEmpty('books','Katalog jest pusty. Zeskanuj książkę i przypisz jej nazwę.')
+ else el('books').innerHTML=[...books].sort((a,b)=>a[1].localeCompare(b[1],'pl')).map(([barcode,title])=>{
+  const loan=loans.get(barcode),holder=loan?studentName(students,loan.studentBarcode):''
+  return '<div class="item"><div class="row"><span class="item-title">'+escapeHtml(title)+'</span><span class="state '+(loan?'busy':'')+'">'+(loan?'Wypożyczona':'Dostępna')+'</span></div><div class="sub">Kod: '+escapeHtml(barcode)+(loan?' · U: '+escapeHtml(holder)+' ('+escapeHtml(loan.studentBarcode)+')':'')+'</div></div>'
+ }).join('')
+ if(!loans.size)setEmpty('loans','Brak wypożyczonych książek.')
+ else el('loans').innerHTML=[...loans].map(([barcode,loan])=>'<div class="item"><div class="item-title">'+escapeHtml(books.get(barcode)||barcode)+'</div><div class="sub">Uczeń: '+escapeHtml(studentName(students,loan.studentBarcode))+' · kod '+escapeHtml(loan.studentBarcode)+'</div></div>').join('')
+ const scanned=el('lookupBarcode').value.trim()
+ if(scanned)showStudent(scanned,library)
 }
-function countdown(){el('clock').textContent=Math.max(0,Math.ceil((next-Date.now())/1000))+' s'}
+function showStudent(barcode,library){
+ const students=new Map(library.students),books=new Map(library.books),loans=new Map(library.loans)
+ if(!students.has(barcode)){
+  el('lookupMsg').textContent='Nie znaleziono ucznia o tym kodzie. Najpierw przypisz kod jako ucznia.'
+  setEmpty('studentLoans','')
+  return
+ }
+ el('lookupMsg').textContent=(students.get(barcode)||'Uczeń')+' · '+barcode
+ const borrowed=[...loans].filter(([,loan])=>loan.studentBarcode===barcode)
+ if(!borrowed.length){setEmpty('studentLoans','Ten uczeń nie ma obecnie wypożyczonych książek.');return}
+ el('studentLoans').innerHTML=borrowed.map(([bookBarcode])=>'<div class="item"><div class="item-title">'+escapeHtml(books.get(bookBarcode)||bookBarcode)+'</div><div class="sub">Kod książki: '+escapeHtml(bookBarcode)+'</div></div>').join('')
+}
+function renderBlocks(blocks){
+ if(!blocks.length){setEmpty('blocks','Oczekiwanie na pierwszy blok.');return}
+ el('blocks').innerHTML=blocks.map(block=>'<div class="item"><div class="row"><strong>#'+escapeHtml(block.height)+'</strong><small>'+escapeHtml(new Date(block.time).toLocaleString('pl-PL'))+' · '+block.transfers.length+' przelewów · '+(block.libraryEvents||[]).length+' zdarzeń biblioteki</small></div><div class="sub">SHA-256 · '+escapeHtml(block.digest)+'</div></div>').join('')
+}
 async function refresh(){
  try{
- const s=await api('state')
- next=s.next;countdown()
- el('status').textContent='Połączono'
- el('free').textContent=money(s.available)
- el('hold').textContent='Zarezerwowane: '+money(s.free-s.available)+' STIF'
- el('height').textContent='#'+s.height
- list('pending',s.pending.map(t=>[t.to,t.amount]),'Brak oczekujących przelewów.')
- list('accounts',s.accounts,'Salda pojawią się po zatwierdzeniu bloku.')
- const open=new Set([...document.querySelectorAll('section details[open]')].map(d=>d.id))
- el('blocks').innerHTML=s.blocks.map(b=>'<details id="b'+b.height+'" '+(open.has('b'+b.height)?'open':'')+'><summary>#'+b.height+' · '+new Date(b.time).toLocaleString('pl-PL')+' · przelewy: '+b.transfers.length+' · podpisy: '+b.votes.length+'</summary><code>'+b.digest+'</code>'+b.transfers.map(t=>'<p>'+t.to+' · '+money(t.amount)+' STIF</p>').join('')+'</details>').join('')||'<p>Trwa oczekiwanie na pierwszy blok.</p>'
- el('pay').querySelector('button').disabled=false
- }catch(e){el('status').textContent=e.message;el('pay').querySelector('button').disabled=true}
+  const state=await api('state');lastState=state;next=state.next
+  el('status').textContent='Połączono'
+  el('height').textContent='#'+state.height
+  renderLibrary(state.libraryAvailable)
+  renderBlocks(state.blocks)
+ }catch(error){el('status').textContent=error.message}
 }
-el('pay').onsubmit=async e=>{
- e.preventDefault()
- const f=e.target, a=f.elements
+el('role').addEventListener('change',()=>{
+ const isBook=el('role').value==='book'
+ el('nameLabel').textContent=isBook?'Nazwa książki':'Imię i nazwisko ucznia (opcjonalnie)'
+ el('registerName').placeholder=isBook?'np. Mały Książę':'np. Jan Kowalski'
+ el('registerName').required=isBook
+})
+function advanceOnScannerEnter(inputId,nextId){
+ el(inputId).addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();el(nextId).focus()}
+ })
+}
+advanceOnScannerEnter('registerBarcode','registerName')
+advanceOnScannerEnter('borrowStudent','borrowBook')
+advanceOnScannerEnter('returnStudent','returnBook')
+el('register').addEventListener('submit',async event=>{
+ event.preventDefault()
+ const form=event.currentTarget,button=form.querySelector('button')
+ const kind=el('role').value==='book'?'register-book':'register-student'
+ const item={kind,barcode:form.elements.barcode.value.trim(),name:form.elements.name.value.trim()}
+ button.disabled=true
+ try{await api('library',[item]);form.reset();el('role').dispatchEvent(new Event('change'));el('registerMsg').textContent='Kod zapisany w kolejce biblioteki.';await refresh()}
+ catch(error){el('registerMsg').textContent=error.message}
+ finally{button.disabled=false}
+})
+el('lookup').addEventListener('submit',event=>{
+ event.preventDefault()
+ if(lastState)showStudent(el('lookupBarcode').value.trim(),lastState.libraryAvailable)
+})
+function bindTransaction(formId,kind,msgId){
+ el(formId).addEventListener('submit',async event=>{
+  event.preventDefault()
+  const form=event.currentTarget,button=form.querySelector('button')
+  const studentBarcode=form.elements.studentBarcode.value.trim(),bookBarcode=form.elements.bookBarcode.value.trim()
+  button.disabled=true
+  try{
+   await api('library',[{kind,studentBarcode,bookBarcode}])
+   el(msgId).textContent=kind==='borrow'?'Wypożyczenie zapisane w kolejce.':'Zwrot zapisany w kolejce.'
+   if(kind==='borrow')el('lookupBarcode').value=studentBarcode
+   form.reset();await refresh();form.elements.studentBarcode.focus()
+  }catch(error){el(msgId).textContent=error.message}
+  finally{button.disabled=false}
+ })
+}
+bindTransaction('borrow','borrow','borrowMsg')
+bindTransaction('return','return','returnMsg')
+el('download').addEventListener('click',async()=>{
  try{
- const rows=a.batch.value.split(/\n/).map(x=>x.trim()).filter(Boolean).map(x=>{
- const parts=x.split(/\s+/);if(parts.length!==2)throw Error('Sprawdź format listy.')
- return {to:parts[0],value:parts[1]}})
- if(a.recipient.value||a.amount.value) rows.unshift({to:a.recipient.value.trim(),value:a.amount.value.trim()})
- if(!rows.length)throw Error('Wpisz odbiorcę i kwotę.')
- f.querySelector('button').disabled=true
- await api('pay',rows);f.reset();el('msg').textContent='Dodano do kolejki: '+rows.length
- }catch(e){el('msg').textContent=e.message}
- await refresh()
-}
-el('download').onclick=async()=>{
- try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(await api('export'),null,2)],{type:'application/json'}));a.download='STiFCoin-historia.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){el('msg').textContent=e.message}
-}
-refresh();setInterval(refresh,2000);setInterval(countdown,250)
-</script></html>
+  const anchor=document.createElement('a')
+  anchor.href=URL.createObjectURL(new Blob([JSON.stringify(await api('export'),null,2)],{type:'application/json'}))
+  anchor.download='STiFCoin-historia.json';anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),1000)
+ }catch(error){el('status').textContent=error.message}
+})
+refresh();setInterval(refresh,2000)
+</script>
+</body>
+</html>

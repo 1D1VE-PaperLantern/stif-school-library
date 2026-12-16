@@ -1,0 +1,8 @@
+{
+  "name": "STiFCoin",
+  "symbol": "STIF",
+  "decimals": 5,
+  "initialUnits": 10000000000,
+  "blockSeconds": 60,
+  "demoWeights": [40, 30, 20, 10]
+}
